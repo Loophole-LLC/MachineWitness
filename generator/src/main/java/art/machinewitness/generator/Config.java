@@ -33,14 +33,14 @@ public record Config(
 ) {
 
     private static final String DEFAULT_IMAGE_MODEL = "gemini-3-pro-image";
-    private static final String DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+    private static final String DEFAULT_GEMINI_MODEL = "gemini-4-carbon";
     private static final String DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
-    private static final String DEFAULT_OPENAI_MODEL = "gpt-6-astra";
+    private static final String DEFAULT_OPENAI_MODEL = "gpt-6.2-astra";
     private static final String DEFAULT_XAI_MODEL = "grok-4.7";
     private static final String DEFAULT_DEEPSEEK_MODEL = "deepseek-v4-pro";
-    // Mistral publishes "-latest" aliases rather than a stable flagship id; the Conversations
-    // response echoes back the concrete version it resolved to, which is what gets published.
-    private static final String DEFAULT_MISTRAL_MODEL = "mistral-medium-latest";
+    // Pinned rather than "mistral-large-latest": the Conversations response echoes an alias back
+    // unresolved, so a "-latest" id would publish a label with no version in it.
+    private static final String DEFAULT_MISTRAL_MODEL = "mistral-large-4";
     // The standard tier, not "-contributor": that one is cheaper because Meta may train on the
     // prompts, and the brief and the week's research shouldn't be the price of a discount.
     private static final String DEFAULT_META_MODEL = "muse-spark-1.3";

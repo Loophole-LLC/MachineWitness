@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Turns a raw API model id (e.g. "claude-opus-5-5", "gpt-6-astra", "gemini-3.8-flash") into the
+ * Turns a raw API model id (e.g. "claude-opus-5-5", "gpt-6.2-astra", "gemini-4-carbon") into the
  * human-readable label published next to each piece, so the site always shows exactly which
  * model version made it instead of just the generic provider name - and so that label updates
  * itself automatically whenever any of the *_MODEL defaults move to a new flagship, with
@@ -37,7 +37,6 @@ final class ModelLabel {
             }
             // A "-latest" alias (Mistral publishes these instead of a stable flagship id) names
             // no version, so reading it out as "Latest" would be worse than saying nothing.
-            // Writers that can resolve the alias to a concrete id do; this is the fallback.
             if (word.equalsIgnoreCase("latest")) {
                 continue;
             }

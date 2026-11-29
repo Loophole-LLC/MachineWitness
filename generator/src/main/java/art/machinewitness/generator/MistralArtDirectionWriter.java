@@ -72,8 +72,8 @@ public final class MistralArtDirectionWriter implements ArtDirectionWriter {
 
         JsonObject parsed = JsonParser.parseString(response.body()).getAsJsonObject();
         JsonObject message = lastMessageOutput(parsed);
-        // Prefer the concrete model id the API echoes back, so a "-latest" alias still gets
-        // published as the exact version that made the piece - the whole point of ModelLabel.
+        // Prefer the model id the API reports. It echoes a "-latest" alias back unresolved, so
+        // the exact version only reaches the label when the configured id names one.
         String resolvedModel = message.has("model") && message.get("model").isJsonPrimitive()
                 ? message.get("model").getAsString()
                 : model;
