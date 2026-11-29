@@ -38,7 +38,7 @@ final class ArtDirectionJson {
             }
             return new ArtDirection(prompt, rationale, writtenBy, ModelLabel.humanize(model), citations);
         } catch (RuntimeException e) {
-            throw new IOException("Unexpected " + writtenBy + " JSON response shape: " + text, e);
+            throw new UnusableAnswerException("Unexpected " + writtenBy + " JSON response shape: " + text, e);
         }
     }
 
@@ -51,7 +51,7 @@ final class ArtDirectionJson {
         int start = text.indexOf('{');
         int end = text.lastIndexOf('}');
         if (start < 0 || end < start) {
-            throw new IOException("No JSON object found in " + writtenBy + " response: " + text);
+            throw new UnusableAnswerException("No JSON object found in " + writtenBy + " response: " + text);
         }
         return text.substring(start, end + 1);
     }

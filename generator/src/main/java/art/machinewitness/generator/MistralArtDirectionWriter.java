@@ -95,7 +95,7 @@ public final class MistralArtDirectionWriter implements ArtDirectionWriter {
                     return entry;
                 }
             }
-            throw new IOException("Mistral response had no message.output entry: " + response);
+            throw new UnusableAnswerException("Mistral response had no message.output entry: " + response);
         } catch (RuntimeException e) {
             throw new IOException("Unexpected Mistral response shape: " + response, e);
         }
@@ -109,7 +109,7 @@ public final class MistralArtDirectionWriter implements ArtDirectionWriter {
     private static String extractText(JsonObject message) throws IOException {
         JsonElement content = message.get("content");
         if (content == null) {
-            throw new IOException("Mistral message.output had no content: " + message);
+            throw new UnusableAnswerException("Mistral message.output had no content: " + message);
         }
         if (content.isJsonPrimitive()) {
             return content.getAsString();
@@ -130,6 +130,6 @@ public final class MistralArtDirectionWriter implements ArtDirectionWriter {
                 return text.toString();
             }
         }
-        throw new IOException("Mistral message.output had no text content: " + message);
+        throw new UnusableAnswerException("Mistral message.output had no text content: " + message);
     }
 }

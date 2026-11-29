@@ -57,7 +57,7 @@ public final class MuseArtDirectionWriter implements ArtDirectionWriter {
                 .filter(content -> content.isOutputText())
                 .map(content -> content.asOutputText().text())
                 .reduce((first, second) -> second)
-                .orElseThrow(() -> new IOException("Muse response had no output text"));
+                .orElseThrow(() -> new UnusableAnswerException("Muse response had no output text"));
 
         return ArtDirectionJson.parse(text, "Muse", model);
     }

@@ -177,7 +177,7 @@ public final class DeepSeekArtDirectionWriter implements ArtDirectionWriter {
     private static String content(JsonObject assistant) throws IOException {
         JsonElement content = assistant.get("content");
         if (content == null || !content.isJsonPrimitive() || content.getAsString().isBlank()) {
-            throw new IOException("DeepSeek response had no text content: " + assistant);
+            throw new UnusableAnswerException("DeepSeek response had no text content: " + assistant);
         }
         return content.getAsString();
     }

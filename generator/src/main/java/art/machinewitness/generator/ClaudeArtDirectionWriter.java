@@ -2,11 +2,13 @@ package art.machinewitness.generator;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
+import com.anthropic.errors.AnthropicInvalidDataException;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.StructuredMessageCreateParams;
 import com.anthropic.models.messages.ThinkingConfigAdaptive;
 import com.anthropic.models.messages.WebSearchTool20260209;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -32,7 +34,7 @@ public final class ClaudeArtDirectionWriter implements ArtDirectionWriter {
     }
 
     @Override
-    public ArtDirection write(WeeklyDigest digest) {
+    public ArtDirection write(WeeklyDigest digest) throws IOException {
         String instruction = ArtInstruction.render(digest);
 
         StructuredMessageCreateParams<ClaudeOutput> params = MessageCreateParams.builder()
@@ -48,11 +50,18 @@ public final class ClaudeArtDirectionWriter implements ArtDirectionWriter {
                 .addUserMessage(instruction)
                 .build();
 
-        ClaudeOutput output = client.messages().create(params).content().stream()
-                .flatMap(block -> block.text().stream())
-                .map(textBlock -> textBlock.text())
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Claude response had no text block"));
+        var response = client.messages().create(params);
+        ClaudeOutput output;
+        try {
+            // The SDK parses the JSON here rather than in create(), so a cut-off answer fails here.
+            output = response.content().stream()
+                    .flatMap(block -> block.text().stream())
+                    .map(textBlock -> textBlock.text())
+                    .findFirst()
+                    .orElseThrow(() -> new UnusableAnswerException("Claude response had no text block"));
+        } catch (AnthropicInvalidDataException e) {
+            throw new UnusableAnswerException("Unexpected Claude JSON response shape", e);
+        }
 
         List<Citation> citations = (output.citations() == null ? List.<ClaudeCitation>of() : output.citations())
                 .stream()

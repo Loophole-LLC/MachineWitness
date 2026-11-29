@@ -108,16 +108,7 @@ public final class Main {
             String slug = entry.getKey();
             try {
                 System.out.println("Asking " + slug + " to make this week's piece...");
-                ArtDirection direction = entry.getValue().write(digest);
-                // A model that hits its token ceiling mid-response can come back with a
-                // technically-valid but garbage object (seen in testing: a cut-off prompt and a
-                // rationale of just ",") rather than throwing - catch that here too, not just
-                // exceptions.
-                if (direction.prompt().length() < 40 || direction.rationale().length() < 20) {
-                    throw new IllegalStateException("response looks truncated (prompt="
-                            + direction.prompt().length() + " chars, rationale="
-                            + direction.rationale().length() + " chars)");
-                }
+                ArtDirection direction = AnswerRetry.write(entry.getValue(), digest, slug);
                 System.out.println(direction.writtenBy() + " prompt: " + direction.prompt());
                 System.out.println(direction.writtenBy() + " rationale: " + direction.rationale());
 

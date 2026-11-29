@@ -48,7 +48,7 @@ public final class OpenAiArtDirectionWriter implements ArtDirectionWriter {
                 .filter(content -> content.isOutputText())
                 .map(content -> content.asOutputText().text())
                 .reduce((first, second) -> second)
-                .orElseThrow(() -> new IOException("ChatGPT response had no output text"));
+                .orElseThrow(() -> new UnusableAnswerException("ChatGPT response had no output text"));
 
         return ArtDirectionJson.parse(text, "ChatGPT", model);
     }

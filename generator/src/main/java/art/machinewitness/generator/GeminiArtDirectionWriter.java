@@ -117,7 +117,7 @@ public final class GeminiArtDirectionWriter implements ArtDirectionWriter {
             }
             return new ArtDirection(prompt, rationale, "Gemini", ModelLabel.humanize(model), citations);
         } catch (RuntimeException e) {
-            throw new IOException("Unexpected Gemini JSON response shape: " + json, e);
+            throw new UnusableAnswerException("Unexpected Gemini JSON response shape: " + json, e);
         }
     }
 
@@ -136,9 +136,9 @@ public final class GeminiArtDirectionWriter implements ArtDirectionWriter {
                     return part.get("text").getAsString();
                 }
             }
-            throw new IOException("Gemini text response had no part with text: " + response);
+            throw new UnusableAnswerException("Gemini text response had no part with text: " + response);
         } catch (RuntimeException e) {
-            throw new IOException("Unexpected Gemini text response shape: " + response, e);
+            throw new UnusableAnswerException("Unexpected Gemini text response shape: " + response, e);
         }
     }
 }

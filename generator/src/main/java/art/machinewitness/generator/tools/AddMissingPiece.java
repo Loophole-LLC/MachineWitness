@@ -1,5 +1,6 @@
 package art.machinewitness.generator.tools;
 
+import art.machinewitness.generator.AnswerRetry;
 import art.machinewitness.generator.ArtDirection;
 import art.machinewitness.generator.ArtDirectionWriter;
 import art.machinewitness.generator.Citation;
@@ -127,13 +128,7 @@ public final class AddMissingPiece {
                 + " headlines, " + itemsByHeadline.size() + " with links.");
 
         System.out.println("Asking " + slug + " to make " + weekId + "'s piece...");
-        ArtDirection direction = writer.write(digest);
-        // Same guard as the scheduled run - see Main.
-        if (direction.prompt().length() < 40 || direction.rationale().length() < 20) {
-            throw new IllegalStateException("response looks truncated (prompt="
-                    + direction.prompt().length() + " chars, rationale="
-                    + direction.rationale().length() + " chars)");
-        }
+        ArtDirection direction = AnswerRetry.write(writer, digest, slug);
         System.out.println(direction.writtenBy() + " prompt: " + direction.prompt());
         System.out.println(direction.writtenBy() + " rationale: " + direction.rationale());
 

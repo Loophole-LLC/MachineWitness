@@ -59,7 +59,7 @@ public final class GrokArtDirectionWriter implements ArtDirectionWriter {
                 .filter(content -> content.isOutputText())
                 .map(content -> content.asOutputText().text())
                 .reduce((first, second) -> second)
-                .orElseThrow(() -> new IOException("Grok response had no output text"));
+                .orElseThrow(() -> new UnusableAnswerException("Grok response had no output text"));
 
         return ArtDirectionJson.parse(text, "Grok", model);
     }
