@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Parses the {prompt, rationale, citations} object out of a model's reply for every writer that
@@ -15,14 +16,19 @@ import java.util.List;
  */
 final class ArtDirectionJson {
 
+    /** ChatGPT's web search cites inline as " ([example.com](https://...))" after a sentence. */
+    private static final Pattern PAREN_LINK = Pattern.compile("\\s*\\(\\[[^\\]]*\\]\\([^)\\s]*\\)\\)");
+    /** Any other markdown link: keep its text, drop the URL. */
+    private static final Pattern LINK = Pattern.compile("\\[([^\\]]*)\\]\\([^)\\s]*\\)");
+
     private ArtDirectionJson() {
     }
 
     static ArtDirection parse(String text, String writtenBy, String model) throws IOException {
         try {
             JsonObject obj = JsonParser.parseString(extractJsonObject(text, writtenBy)).getAsJsonObject();
-            String prompt = obj.get("prompt").getAsString().strip();
-            String rationale = obj.get("rationale").getAsString().strip();
+            String prompt = stripLinks(obj.get("prompt").getAsString());
+            String rationale = stripLinks(obj.get("rationale").getAsString());
             List<Citation> citations = new ArrayList<>();
             if (obj.has("citations") && obj.get("citations").isJsonArray()) {
                 for (var element : obj.getAsJsonArray("citations")) {
@@ -32,7 +38,7 @@ final class ArtDirectionJson {
                     JsonObject c = element.getAsJsonObject();
                     if (c.has("quote") && c.has("headline")) {
                         citations.add(new Citation(
-                                c.get("quote").getAsString(), c.get("headline").getAsString(), null, null));
+                                stripLinks(c.get("quote").getAsString()), c.get("headline").getAsString(), null, null));
                     }
                 }
             }
@@ -40,6 +46,15 @@ final class ArtDirectionJson {
         } catch (RuntimeException e) {
             throw new UnusableAnswerException("Unexpected " + writtenBy + " JSON response shape: " + text, e);
         }
+    }
+
+    /**
+     * Removes markdown links a search tool adds to the text. The site shows plain text, and a
+     * citation's quote has to match the rationale word for word, so both get the same cleanup.
+     */
+    static String stripLinks(String text) {
+        String withoutCitations = PAREN_LINK.matcher(text).replaceAll("");
+        return LINK.matcher(withoutCitations).replaceAll("$1").strip();
     }
 
     /**
