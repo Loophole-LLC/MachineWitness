@@ -2,7 +2,9 @@ package art.machinewitness.generator;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -10,11 +12,13 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 /**
- * Production gallery storage: a public-read GCS bucket. Reads are anonymous HTTPS GETs (the
- * bucket must have allUsers granted objectViewer, see README); writes use an access token from
- * the Cloud Run Job's attached service account via GcpAuth - no GCS client library dependency.
+ * Production gallery storage: a public-read GCS bucket that visitors load straight from (the
+ * bucket must have allUsers granted objectViewer, see README). The generator itself reads and
+ * writes through the JSON API with an access token from the Cloud Run Job's attached service
+ * account via GcpAuth - no GCS client library dependency.
  */
 public final class GcsGalleryStore implements GalleryStore {
 
@@ -29,7 +33,12 @@ public final class GcsGalleryStore implements GalleryStore {
 
     @Override
     public Manifest loadManifest() throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(publicUrl("manifest.json")))
+        // Through the API, not the public URL: Google's edge can hold the public copy for up to an
+        // hour, and starting from a stale manifest would overwrite anything published since.
+        String url = "https://storage.googleapis.com/storage/v1/b/" + bucket + "/o/"
+                + URLEncoder.encode("manifest.json", StandardCharsets.UTF_8) + "?alt=media";
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                .header("Authorization", "Bearer " + auth.accessToken())
                 .GET()
                 .build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
@@ -47,7 +56,7 @@ public final class GcsGalleryStore implements GalleryStore {
         // Short-lived cache: manifest.json changes with every new piece, and GCS's public-object
         // default (Cache-Control: public, max-age=3600) would otherwise let Google's edge serve a
         // stale manifest for up to an hour after each publish - the site.js fetch also cache-busts
-        // with a query param, but this keeps direct/GCS-side requests fresh too.
+        // with a query param, but this keeps direct requests fresh too.
         upload("manifest.json", "application/json; charset=utf-8", "no-cache, max-age=60",
                 gson.toJson(manifest).getBytes(StandardCharsets.UTF_8));
     }
@@ -79,15 +88,29 @@ public final class GcsGalleryStore implements GalleryStore {
 
     private void upload(String objectName, String contentType, String cacheControl, byte[] body)
             throws IOException, InterruptedException {
+        // Multipart, so the object's cacheControl is stored as metadata. A Cache-Control header on a
+        // plain media upload only describes the request, and GCS ignores it, which left every
+        // object on the one-hour public default.
         String uploadUrl = "https://storage.googleapis.com/upload/storage/v1/b/" + bucket
-                + "/o?uploadType=media&name=" + encode(objectName);
-        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(uploadUrl))
+                + "/o?uploadType=multipart";
+        JsonObject metadata = new JsonObject();
+        metadata.addProperty("name", objectName);
+        metadata.addProperty("contentType", contentType);
+        metadata.addProperty("cacheControl", cacheControl);
+        String boundary = "machinewitness-" + UUID.randomUUID();
+        ByteArrayOutputStream multipart = new ByteArrayOutputStream();
+        multipart.writeBytes(("--" + boundary + "\r\n"
+                + "Content-Type: application/json; charset=UTF-8\r\n\r\n"
+                + metadata + "\r\n"
+                + "--" + boundary + "\r\n"
+                + "Content-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        multipart.writeBytes(body);
+        multipart.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        HttpRequest request = HttpRequest.newBuilder(URI.create(uploadUrl))
                 .header("Authorization", "Bearer " + auth.accessToken())
-                .header("Content-Type", contentType);
-        if (cacheControl != null) {
-            builder.header("Cache-Control", cacheControl);
-        }
-        HttpRequest request = builder.POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
+                .header("Content-Type", "multipart/related; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(multipart.toByteArray()))
+                .build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() / 100 != 2) {
             throw new IOException("Failed to upload " + objectName + ": HTTP " + response.statusCode() + " - " + response.body());
@@ -98,7 +121,4 @@ public final class GcsGalleryStore implements GalleryStore {
         return "https://storage.googleapis.com/" + bucket + "/" + objectName;
     }
 
-    private static String encode(String objectName) {
-        return URLEncoder.encode(objectName, StandardCharsets.UTF_8).replace("+", "%20").replace("%2F", "/");
-    }
 }
